@@ -1,0 +1,57 @@
+{{- if .Values.networkPolicies.enabled }}
+{{/*
+Tráfego de entrada nos pods do namespace: tudo bloqueado por omissão (default-deny) e, para cada
+componente, só as origens de que precisa. As saídas não são restringidas (os serviços chamam
+serviços externos: Nominatim, SMTP, API do modelo de linguagem).
+O kubectl port-forward não passa por estas regras (usado para o Mailpit, testes e depuração).
+*/}}
+{{- $s := .Values.services }}
+{{- $gw := $s.apiGateway.name }}
+{{- $rules := list
+  (dict "to" $gw "ingress" true "from" (list "sinaliza-test-health"))
+  (dict "to" .Values.backoffice.name "ingress" true "from" (list))
+  (dict "to" $s.identity.name "from" (list $gw))
+  (dict "to" $s.municipal.name "from" (list $gw $s.occurrence.name))
+  (dict "to" $s.occurrence.name "from" (list $gw))
+  (dict "to" $s.notification.name "from" (list $gw))
+  (dict "to" "postgres" "from" (list $s.identity.name $s.municipal.name $s.occurrence.name))
+  (dict "to" "rabbitmq" "from" (list $s.identity.name $s.occurrence.name $s.notification.name))
+  (dict "to" "storage" "ingress" true "from" (list $s.occurrence.name "storage-create-bucket"))
+  (dict "to" "mailpit" "from" (list $s.notification.name))
+}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  labels:
+    {{- include "sinaliza.labels" (dict "root" $ "name" "default-deny-ingress" "component" "network") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+{{- range $rules }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-{{ .to }}
+  labels:
+    {{- include "sinaliza.labels" (dict "root" $ "name" (printf "allow-to-%s" .to) "component" "network") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .to }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        {{- range .from }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ . }}
+        {{- end }}
+        {{- if .ingress }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $.Values.networkPolicies.ingressNamespace }}
+        {{- end }}
+{{- end }}
+{{- end }}

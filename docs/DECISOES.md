@@ -661,3 +661,24 @@ dos corpos continua a ser feita só pelos serviços. Erros de ligação dão 503
   para o backoffice. Evita mexer no ficheiro `hosts` do Windows e não precisa de permissões de
   administrador (o `minikube tunnel` precisaria).
 - HPA no api-gateway, identity-service e occurrence-service (1 a 3 réplicas no Minikube, CPU 70 %).
+
+## D47 — NetworkPolicies: entrada bloqueada por omissão, Calico no Minikube
+
+**Data:** 2026-11-26 · **Fase:** SCC, fase 3
+
+- Uma política `default-deny-ingress` bloqueia todo o tráfego de entrada nos pods do namespace.
+  Uma política por componente abre só as origens necessárias (`templates/networkpolicies.yaml`):
+  - api-gateway, backoffice e RustFS: o controlador do Ingress (namespace `ingress-nginx`); o
+    gateway também o pod do `helm test`;
+  - identity, occurrence e notification: o gateway; municipal: o gateway e o occurrence-service;
+  - PostgreSQL: os três serviços com base de dados (e os seus _initContainers_ de migração);
+  - RabbitMQ: identity, occurrence e notification; Mailpit: notification; RustFS: também o
+    occurrence-service e o Job que cria o bucket.
+- As saídas ficam livres: os serviços chamam serviços externos (Nominatim, SMTP, a API do modelo
+  de linguagem) e o DNS do cluster. Restringir a saída exigiria listar endereços externos que
+  mudam.
+- O CNI por omissão do Minikube não aplica NetworkPolicies (aceita-as, mas não bloqueia nada).
+  Por isso o cluster arranca com `--cni=calico`.
+- O `kubectl port-forward` não passa pelas políticas, por isso o Mailpit, os testes de sistema e a
+  depuração continuam a funcionar. O seed das ocorrências passa a chamar a API através do
+  controlador do Ingress, porque o occurrence-service não pode falar diretamente com o gateway.

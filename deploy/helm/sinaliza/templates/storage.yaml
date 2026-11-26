@@ -82,6 +82,9 @@ metadata:
 spec:
   backoffLimit: 3
   template:
+    metadata:
+      labels:
+        {{- include "sinaliza.labels" (dict "root" $ "name" "storage-create-bucket" "component" "storage") | nindent 8 }}
     spec:
       automountServiceAccountToken: false
       restartPolicy: OnFailure

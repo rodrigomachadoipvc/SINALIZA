@@ -11,6 +11,12 @@ image:
   tag: sha-2ce56c5
   pullPolicy: IfNotPresent
 
+# Tráfego entre pods: bloqueado por omissão, só o necessário é permitido.
+# Precisa de um CNI que as aplique (no Minikube: minikube start --cni=calico).
+networkPolicies:
+  enabled: true
+  ingressNamespace: ingress-nginx # onde corre o controlador do Ingress
+
 ingress:
   enabled: true
   className: nginx

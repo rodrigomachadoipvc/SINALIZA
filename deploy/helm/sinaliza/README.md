@@ -11,6 +11,7 @@ microsserviços, o backoffice, PostgreSQL/PostGIS, RabbitMQ, RustFS (S3) e o Mai
 | PostgreSQL, RabbitMQ, RustFS | StatefulSet, Service, PersistentVolumeClaim |
 | Configuração | ConfigMap `sinaliza-config`, Secrets `sinaliza-credentials` e `sinaliza-jwt` |
 | Entrada | Ingress (`/api`, `/docs`, `/occurrence-photos`, `/`) |
+| Rede | NetworkPolicies: entrada bloqueada por omissão, só o necessário aberto |
 
 As migrações das bases de dados correm num _initContainer_ antes de cada serviço arrancar, e um
 Job (_hook_ do Helm) cria o bucket das fotografias.
@@ -18,7 +19,7 @@ Job (_hook_ do Helm) cria o bucket das fotografias.
 ## Instalar no Minikube
 
 ```powershell
-minikube start --driver=docker --cpus=4 --memory=6g
+minikube start --driver=docker --cpus=4 --memory=6g --cni=calico   # Calico aplica as NetworkPolicies
 minikube addons enable ingress
 minikube addons enable metrics-server
 
@@ -44,6 +45,13 @@ kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80
 
 e usar <http://localhost:8080> (backoffice), <http://localhost:8080/api> e
 <http://localhost:8080/docs>. Para outro endereço, mudar `publicUrl` no `values.yaml`.
+
+## Dados de demonstração
+
+```powershell
+kubectl exec -n sinaliza deploy/identity-service -- node dist/seed.js
+kubectl exec -n sinaliza deploy/occurrence-service -- env SEED_API_URL=http://ingress-nginx-controller.ingress-nginx.svc.cluster.local/api node dist/seed.js
+```
 
 ## Atualizar, voltar atrás e remover
 
