@@ -616,3 +616,22 @@ dos corpos continua a ser feita só pelos serviços. Erros de ligação dão 503
 - As duas rotas ficam fora do OpenAPI (`@ApiExcludeEndpoint`), para a tabela de rotas do gateway
   e o teste que a compara com `docs/api/` não mudarem. Não são acessíveis de fora: o gateway não
   as encaminha.
+
+## D45 — Uma só pipeline de CI/CD em GitHub Actions
+
+**Data:** 2026-11-26 · **Fase:** SCC, fase 2
+
+- Um único _workflow_ (`.github/workflows/ci.yml`) com três _jobs_: `test` (instala, compila,
+  typecheck, lint e `pnpm test`), `helm` (`helm lint` e `helm template` do Chart) e `publish`.
+- O `publish` só corre em _push_ e depende dos outros dois (`needs`), por isso nenhuma imagem é
+  publicada com testes a falhar ou com o Chart inválido. Num _pull request_ só se testa.
+- Uma matriz constrói as seis imagens em paralelo (cinco serviços e backoffice) a partir dos
+  Dockerfiles _multi-stage_ que já existiam, com contexto na raiz do repositório.
+- Imagens em `ghcr.io/<dono>/sinaliza-<serviço>`, com as tags `sha-<commit>` (sempre), o nome do
+  ramo, a versão nas tags Git `v*` (`1.2.0` e `1.2`) e `latest` no ramo por omissão. O Chart usa
+  uma tag fixa (o SHA ou a versão), nunca `latest`.
+- O `pnpm test` inclui os testes e2e, que usam Testcontainers: os _runners_ Ubuntu do GitHub já
+  têm Docker. São mais lentos do que só os unitários, mas testam o que vai para as imagens.
+- O _job_ `helm` passa sem erro enquanto o Chart não existir, para a pipeline poder entrar antes
+  da fase 3.
+- A cache das camadas Docker fica na cache do GitHub Actions (`type=gha`), uma por imagem.
