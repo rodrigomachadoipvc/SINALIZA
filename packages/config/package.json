@@ -12,6 +12,7 @@
     "./tsconfig.nest.json": "./tsconfig.nest.json"
   },
   "scripts": {
+    "build": "echo \"nothing to build\"",
     "lint": "eslint .",
     "typecheck": "echo \"no TypeScript sources\"",
     "test": "echo \"no tests\""
