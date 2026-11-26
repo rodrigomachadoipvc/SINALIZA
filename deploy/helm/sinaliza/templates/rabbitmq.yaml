@@ -1,0 +1,73 @@
+# RabbitMQ: StatefulSet com um PVC (filas e mensagens persistentes).
+{{- $labels := dict "root" $ "name" "rabbitmq" "component" "messaging" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  labels:
+    {{- include "sinaliza.labels" $labels | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "sinaliza.selector" "rabbitmq" | nindent 4 }}
+  ports:
+    - name: amqp
+      port: 5672
+    - name: management
+      port: 15672
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  labels:
+    {{- include "sinaliza.labels" $labels | nindent 4 }}
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "sinaliza.selector" "rabbitmq" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "sinaliza.labels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: rabbitmq
+          image: {{ .Values.rabbitmq.image }}
+          ports:
+            - name: amqp
+              containerPort: 5672
+            - name: management
+              containerPort: 15672
+          env:
+            {{- include "sinaliza.fromSecret" (list
+                (list "RABBITMQ_DEFAULT_USER" "rabbitmq-user")
+                (list "RABBITMQ_DEFAULT_PASS" "rabbitmq-password")) | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            {{- toYaml .Values.rabbitmq.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.rabbitmq.storage }}

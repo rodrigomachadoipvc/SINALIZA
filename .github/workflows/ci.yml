@@ -54,8 +54,10 @@ jobs:
             echo "Ainda não existe Chart em $CHART"
             exit 0
           fi
-          helm lint "$CHART"
-          helm template sinaliza "$CHART" > /dev/null
+          # Chaves de exemplo só para validar: as verdadeiras passam-se com --set-file no install.
+          KEYS="--set jwt.privateKey=ci-placeholder --set jwt.publicKey=ci-placeholder"
+          helm lint "$CHART" $KEYS
+          helm template sinaliza "$CHART" $KEYS > /dev/null
 
   publish:
     name: Imagem ${{ matrix.name }}

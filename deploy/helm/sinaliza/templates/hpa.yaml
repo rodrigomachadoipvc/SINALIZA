@@ -1,0 +1,26 @@
+# Escalamento automático pela utilização de CPU (precisa do metrics-server).
+{{- range $key, $s := .Values.services }}
+{{- if $s.hpa.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $s.name }}
+  labels:
+    {{- include "sinaliza.labels" (dict "root" $ "name" $s.name "component" "service") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $s.name }}
+  minReplicas: {{ $s.hpa.minReplicas }}
+  maxReplicas: {{ $s.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $s.hpa.cpuUtilization }}
+{{- end }}
+{{- end }}

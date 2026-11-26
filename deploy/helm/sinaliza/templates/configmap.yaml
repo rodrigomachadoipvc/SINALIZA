@@ -1,0 +1,26 @@
+# Configuração comum (não secreta) de todos os serviços: endereços internos e públicos.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sinaliza-config
+  labels:
+    {{- include "sinaliza.labels" (dict "root" $ "name" "sinaliza-config" "component" "config") | nindent 4 }}
+data:
+  # Infraestrutura (nomes dos Services no namespace)
+  DB_HOST: postgres
+  POSTGRES_PORT: "5432"
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: "5672"
+  S3_ENDPOINT: http://storage:9000
+  S3_BUCKET: {{ .Values.storage.bucket | quote }}
+  # Chave pública do JWT, montada a partir do Secret sinaliza-jwt
+  JWT_PUBLIC_KEY_PATH: /run/keys/jwt-public.pem
+  # Chamadas entre serviços
+  IDENTITY_SERVICE_URL: http://{{ .Values.services.identity.name }}:{{ .Values.services.identity.port }}
+  MUNICIPAL_SERVICE_URL: http://{{ .Values.services.municipal.name }}:{{ .Values.services.municipal.port }}
+  OCCURRENCE_SERVICE_URL: http://{{ .Values.services.occurrence.name }}:{{ .Values.services.occurrence.port }}
+  NOTIFICATION_SERVICE_URL: http://{{ .Values.services.notification.name }}:{{ .Values.services.notification.port }}
+  # Endereços públicos (o que o navegador vê, através do Ingress)
+  S3_PUBLIC_ENDPOINT: {{ .Values.publicUrl | quote }}
+  PASSWORD_RESET_URL: {{ printf "%s/redefinir-palavra-passe" .Values.publicUrl | quote }}
+  CORS_ORIGINS: {{ .Values.publicUrl | quote }}

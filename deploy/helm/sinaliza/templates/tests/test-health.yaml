@@ -1,0 +1,24 @@
+# helm test: o gateway responde e vê os quatro serviços como "up".
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sinaliza-test-health
+  labels:
+    {{- include "sinaliza.labels" (dict "root" $ "name" "sinaliza-test-health" "component" "test") | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  containers:
+    - name: health
+      image: curlimages/curl:8.11.1
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          set -e
+          url=http://{{ .Values.services.apiGateway.name }}:{{ .Values.services.apiGateway.port }}/health
+          body=$(curl -fsS "$url")
+          echo "$body"
+          if echo "$body" | grep -q '"down"'; then echo "há serviços em baixo"; exit 1; fi

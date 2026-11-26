@@ -1,0 +1,163 @@
+# Sinaliza · valores por omissão (ambiente local Minikube).
+# Instalação: ver deploy/helm/sinaliza/README.md
+
+# Endereço público, tal como o navegador o vê (Ingress). Com
+# `kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80` é este.
+publicUrl: http://localhost:8080
+
+image:
+  registry: ghcr.io/rodrigomachadoipvc
+  # Tag fixa publicada pela pipeline (sha-<commit> ou versão). Nunca `latest`.
+  tag: sha-2ce56c5
+  pullPolicy: IfNotPresent
+
+ingress:
+  enabled: true
+  className: nginx
+  host: "" # vazio: aceita qualquer nome (localhost)
+  maxBodySize: 10m # fotografias enviadas pela API
+
+# Credenciais (vão para um Secret). Mude-as fora do ambiente local: --set ou um ficheiro próprio.
+credentials:
+  postgresAdminUser: sinaliza_admin
+  postgresAdminPassword: change-me-admin
+  identityDbUser: identity_svc
+  identityDbPassword: change-me-identity
+  occurrenceDbUser: occurrence_svc
+  occurrenceDbPassword: change-me-occurrence
+  municipalDbUser: municipal_svc
+  municipalDbPassword: change-me-municipal
+  rabbitmqUser: sinaliza
+  rabbitmqPassword: change-me-rabbit
+  s3AccessKey: sinaliza-storage
+  s3SecretKey: change-me-storage-secret
+  internalApiToken: change-me-internal-token
+  smtpUser: ""
+  smtpPassword: ""
+
+# Chaves RSA do JWT, lidas dos ficheiros no helm install:
+#   --set-file jwt.privateKey=infra/keys/jwt-private.pem --set-file jwt.publicKey=infra/keys/jwt-public.pem
+jwt:
+  privateKey: ""
+  publicKey: ""
+
+# Segurança comum dos contentores dos serviços Node (imagens com o utilizador node, uid 1000).
+podSecurity:
+  runAsUser: 1000
+  runAsGroup: 1000
+  readOnlyRootFilesystem: true
+
+# ------------------------------------------------------------------ microsserviços
+services:
+  apiGateway:
+    name: api-gateway
+    image: sinaliza-api-gateway
+    port: 8080
+    replicas: 1
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 256Mi }
+    hpa: { enabled: true, minReplicas: 1, maxReplicas: 3, cpuUtilization: 70 }
+    env:
+      RATE_LIMIT_PER_MINUTE: "300"
+      PROXY_TIMEOUT_MS: "30000"
+      TRUST_PROXY: uniquelocal # o Ingress fica na rede privada do cluster
+
+  identity:
+    name: identity-service
+    image: sinaliza-identity-service
+    port: 3000
+    replicas: 1
+    resources:
+      requests: { cpu: 100m, memory: 160Mi }
+      limits: { cpu: 500m, memory: 384Mi }
+    hpa: { enabled: true, minReplicas: 1, maxReplicas: 3, cpuUtilization: 70 }
+    env:
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL_DAYS: "7"
+      PASSWORD_RESET_TTL_MINUTES: "30"
+      AUTH_RATE_LIMIT_PER_MINUTE: "10"
+
+  municipal:
+    name: municipal-service
+    image: sinaliza-municipal-service
+    port: 3000
+    replicas: 1
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 256Mi }
+    hpa: { enabled: false, minReplicas: 1, maxReplicas: 3, cpuUtilization: 70 }
+    env: {}
+
+  occurrence:
+    name: occurrence-service
+    image: sinaliza-occurrence-service
+    port: 3000
+    replicas: 1
+    resources:
+      requests: { cpu: 100m, memory: 192Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+    hpa: { enabled: true, minReplicas: 1, maxReplicas: 3, cpuUtilization: 70 }
+    env:
+      S3_REGION: us-east-1
+      PHOTO_URL_TTL_SECONDS: "900"
+      NOMINATIM_URL: https://nominatim.openstreetmap.org
+      NOMINATIM_USER_AGENT: Sinaliza/1.0 (+https://github.com/rodrigomachadoipvc/SINALIZA)
+      ANALYTICS_SOURCE: postgres
+      ANALYTICS_CACHE_SECONDS: "600"
+
+  notification:
+    name: notification-service
+    image: sinaliza-notification-service
+    port: 3000
+    replicas: 1
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: 300m, memory: 256Mi }
+    hpa: { enabled: false, minReplicas: 1, maxReplicas: 3, cpuUtilization: 70 }
+    env:
+      SMTP_HOST: mailpit # servidor de email de testes, dentro do cluster
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      MAIL_FROM: Sinaliza <nao-responder@sinaliza.pt>
+      NOTIFICATION_RETRY_DELAYS_MS: "5000,30000"
+
+backoffice:
+  name: backoffice
+  image: sinaliza-backoffice
+  port: 8080
+  replicas: 1
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+
+# ------------------------------------------------------------------ infraestrutura (StatefulSets)
+postgres:
+  image: postgis/postgis:16-3.6-alpine
+  storage: 2Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 1Gi }
+
+rabbitmq:
+  image: rabbitmq:4.3-management-alpine
+  storage: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 768Mi }
+
+storage:
+  image: rustfs/rustfs:1.0.3
+  storage: 2Gi
+  bucket: occurrence-photos
+  initImage: amazon/aws-cli:2.39.0
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+mailpit:
+  enabled: true
+  image: axllent/mailpit:v1.31.6
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { cpu: 100m, memory: 128Mi }

@@ -1,0 +1,56 @@
+{{- if .Values.mailpit.enabled }}
+# Mailpit: servidor de email de testes (SMTP na porta 1025, caixa de correio web na 8025).
+{{- $labels := dict "root" $ "name" "mailpit" "component" "email" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  labels:
+    {{- include "sinaliza.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "sinaliza.selector" "mailpit" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "sinaliza.labels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mailpit
+          image: {{ .Values.mailpit.image }}
+          env:
+            - name: MP_SMTP_AUTH_ACCEPT_ANY
+              value: "true"
+            - name: MP_SMTP_AUTH_ALLOW_INSECURE
+              value: "true"
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: http
+              containerPort: 8025
+          readinessProbe:
+            tcpSocket: { port: smtp }
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.mailpit.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  labels:
+    {{- include "sinaliza.labels" $labels | nindent 4 }}
+spec:
+  selector:
+    {{- include "sinaliza.selector" "mailpit" | nindent 4 }}
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: smtp
+    - name: http
+      port: 8025
+      targetPort: http
+{{- end }}

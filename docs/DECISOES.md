@@ -635,3 +635,29 @@ dos corpos continua a ser feita só pelos serviços. Erros de ligação dão 503
 - O _job_ `helm` passa sem erro enquanto o Chart não existir, para a pipeline poder entrar antes
   da fase 3.
 - A cache das camadas Docker fica na cache do GitHub Actions (`type=gha`), uma por imagem.
+
+## D46 — Helm Chart único, com a infraestrutura em templates próprios
+
+**Data:** 2026-11-26 · **Fase:** SCC, fase 3
+
+- Um só Chart (`deploy/helm/sinaliza`) instala tudo com um `helm install`. Os cinco serviços
+  partilham um modelo (`templates/_app.tpl`): Deployment com sondas `/health/live` e
+  `/health/ready`, `preStop` de 5 s, contentor sem root (uid 1000), sem privilégios e com o
+  sistema de ficheiros só de leitura (só `/tmp` gravável), mais o Service.
+- PostgreSQL/PostGIS, RabbitMQ e RustFS são StatefulSets com PVC, em templates próprios e com as
+  mesmas imagens oficiais do Docker Compose. Não se usam Charts de terceiros: as versões e os
+  recursos ficam controlados por nós e o Chart é mais fácil de explicar.
+- O script de criação das bases de dados é copiado para `files/postgres-init.sh` (o Helm só lê
+  ficheiros dentro do Chart); tem de se manter igual a `infra/postgres/init/01-databases.sh`.
+- As migrações saem do arranque do contentor: um _initContainer_ corre `prisma migrate deploy` e o
+  contentor principal arranca com `node dist/main.js`. O Dockerfile fica igual (o Compose continua
+  a migrar no arranque).
+- Configuração: um ConfigMap comum (endereços internos e públicos), um Secret com as credenciais
+  e outro com as chaves do JWT, passadas com `--set-file` no install. Uma soma de controlo nas
+  anotações recria os pods quando a configuração muda.
+- Entrada por um Ingress num só endereço (`publicUrl`, por omissão `http://localhost:8080` com
+  `kubectl port-forward` ao controlador): `/api` e `/docs` vão para o gateway, `/occurrence-photos`
+  para o RustFS (URLs pré-assinados; o `Host` mantém-se, por isso a assinatura é válida) e o resto
+  para o backoffice. Evita mexer no ficheiro `hosts` do Windows e não precisa de permissões de
+  administrador (o `minikube tunnel` precisaria).
+- HPA no api-gateway, identity-service e occurrence-service (1 a 3 réplicas no Minikube, CPU 70 %).

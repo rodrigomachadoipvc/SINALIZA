@@ -1,0 +1,109 @@
+# RustFS (armazenamento de objetos compatível com S3) para as fotografias: StatefulSet com um PVC.
+{{- $labels := dict "root" $ "name" "storage" "component" "storage" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: storage
+  labels:
+    {{- include "sinaliza.labels" $labels | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "sinaliza.selector" "storage" | nindent 4 }}
+  ports:
+    - name: s3
+      port: 9000
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: storage
+  labels:
+    {{- include "sinaliza.labels" $labels | nindent 4 }}
+spec:
+  serviceName: storage
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "sinaliza.selector" "storage" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "sinaliza.labels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: storage
+          image: {{ .Values.storage.image }}
+          ports:
+            - name: s3
+              containerPort: 9000
+          env:
+            - name: RUSTFS_VOLUMES
+              value: /data
+            - name: RUSTFS_ADDRESS
+              value: 0.0.0.0:9000
+            - name: RUSTFS_CONSOLE_ENABLE
+              value: "false"
+            {{- include "sinaliza.fromSecret" (list
+                (list "RUSTFS_ACCESS_KEY" "s3-access-key")
+                (list "RUSTFS_SECRET_KEY" "s3-secret-key")) | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /health, port: s3 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: s3 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.storage.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.storage.storage }}
+---
+# Cria o bucket das fotografias depois de cada instalação ou atualização (idempotente).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: storage-create-bucket
+  labels:
+    {{- include "sinaliza.labels" (dict "root" $ "name" "storage-create-bucket" "component" "storage") | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      containers:
+        - name: create-bucket
+          image: {{ .Values.storage.initImage }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              for i in $(seq 1 60); do
+                aws --endpoint-url http://storage:9000 s3api head-bucket --bucket "$S3_BUCKET" 2>/dev/null \
+                  && { echo "bucket $S3_BUCKET ready"; exit 0; }
+                aws --endpoint-url http://storage:9000 s3api create-bucket --bucket "$S3_BUCKET" 2>/dev/null \
+                  && { echo "bucket $S3_BUCKET created"; exit 0; }
+                echo "waiting for storage ($i)"; sleep 5
+              done
+              exit 1
+          env:
+            - name: S3_BUCKET
+              value: {{ .Values.storage.bucket | quote }}
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+            {{- include "sinaliza.fromSecret" (list
+                (list "AWS_ACCESS_KEY_ID" "s3-access-key")
+                (list "AWS_SECRET_ACCESS_KEY" "s3-secret-key")) | nindent 12 }}

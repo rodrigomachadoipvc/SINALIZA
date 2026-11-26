@@ -12,3 +12,6 @@ analytics/.ruff_cache
 analytics/.mypy_cache
 analytics/output
 analytics/.databricks
+
+# Helm templates are Go templates, not plain YAML
+deploy/helm/**/templates

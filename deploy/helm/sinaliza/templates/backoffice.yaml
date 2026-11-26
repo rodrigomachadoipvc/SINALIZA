@@ -1,0 +1,66 @@
+# Backoffice (React servido por nginx sem privilégios, uid 101, porta 8080).
+{{- $b := .Values.backoffice }}
+{{- $labels := dict "root" $ "name" $b.name "component" "frontend" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $b.name }}
+  labels:
+    {{- include "sinaliza.labels" $labels | nindent 4 }}
+spec:
+  replicas: {{ $b.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "sinaliza.selector" $b.name | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "sinaliza.labels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: {{ $b.name }}
+          image: {{ include "sinaliza.image" (dict "root" $ "image" $b.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $b.port }}
+          env:
+            # Endereços que o navegador usa (escritos em /config.js no arranque).
+            - name: API_URL
+              value: {{ printf "%s/api" .Values.publicUrl | quote }}
+            - name: PHOTO_ORIGIN
+              value: {{ .Values.publicUrl | quote }}
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          resources:
+            {{- toYaml $b.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $b.name }}
+  labels:
+    {{- include "sinaliza.labels" $labels | nindent 4 }}
+spec:
+  selector:
+    {{- include "sinaliza.selector" $b.name | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $b.port }}
+      targetPort: http

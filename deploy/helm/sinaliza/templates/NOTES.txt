@@ -1,0 +1,14 @@
+Sinaliza instalado no namespace {{ .Release.Namespace }}.
+
+Estado dos pods (esperar que fiquem todos Running e 1/1):
+  kubectl get pods -n {{ .Release.Namespace }} -w
+
+Abrir no navegador (deixar este comando a correr noutro terminal):
+  kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80
+
+  Backoffice  {{ .Values.publicUrl }}
+  API         {{ .Values.publicUrl }}/api
+  Swagger     {{ .Values.publicUrl }}/docs
+
+Verificar a instalação:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

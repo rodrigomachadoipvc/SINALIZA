@@ -1,0 +1,31 @@
+# Os cinco microsserviços (Deployment + Service cada um). O modelo comum está em _app.tpl.
+{{- $v := .Values.services }}
+
+{{- $rabbit := list (list "RABBITMQ_USER" "rabbitmq-user") (list "RABBITMQ_PASSWORD" "rabbitmq-password") }}
+
+{{ include "sinaliza.app" (dict "root" $ "svc" $v.apiGateway "keys" "public") }}
+---
+{{ include "sinaliza.app" (dict "root" $ "svc" $v.identity "migrate" true "command" (list "node" "dist/main.js") "keys" "both"
+    "secretEnv" (include "sinaliza.fromSecret" (concat (list
+      (list "IDENTITY_DB_USER" "identity-db-user")
+      (list "IDENTITY_DB_PASSWORD" "identity-db-password")) $rabbit)
+      | printf "%s\n- name: JWT_PRIVATE_KEY_PATH\n  value: /run/keys/jwt-private.pem")) }}
+---
+{{ include "sinaliza.app" (dict "root" $ "svc" $v.municipal "migrate" true "command" (list "node" "dist/main.js") "keys" "public"
+    "secretEnv" (include "sinaliza.fromSecret" (list
+      (list "MUNICIPAL_DB_USER" "municipal-db-user")
+      (list "MUNICIPAL_DB_PASSWORD" "municipal-db-password")
+      (list "INTERNAL_API_TOKEN" "internal-api-token")))) }}
+---
+{{ include "sinaliza.app" (dict "root" $ "svc" $v.occurrence "migrate" true "command" (list "node" "dist/main.js") "keys" "public"
+    "secretEnv" (include "sinaliza.fromSecret" (concat (list
+      (list "OCCURRENCE_DB_USER" "occurrence-db-user")
+      (list "OCCURRENCE_DB_PASSWORD" "occurrence-db-password")
+      (list "INTERNAL_API_TOKEN" "internal-api-token")
+      (list "S3_ACCESS_KEY" "s3-access-key")
+      (list "S3_SECRET_KEY" "s3-secret-key")) $rabbit))) }}
+---
+{{ include "sinaliza.app" (dict "root" $ "svc" $v.notification
+    "secretEnv" (include "sinaliza.fromSecret" (concat $rabbit (list
+      (list "SMTP_USER" "smtp-user")
+      (list "SMTP_PASSWORD" "smtp-password"))))) }}
