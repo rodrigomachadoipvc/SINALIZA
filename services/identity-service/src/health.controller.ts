@@ -1,5 +1,5 @@
 import { Controller, Get, HttpException, HttpStatus } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '@sinaliza/service-kit';
 
 import { EventsService } from './events.service.js';
@@ -34,5 +34,27 @@ export class HealthController {
     // RabbitMQ being down degrades email delivery but the API still works.
     if (database === 'down') throw new HttpException(health, HttpStatus.SERVICE_UNAVAILABLE);
     return health;
+  }
+
+  /**
+   * Liveness probe (Kubernetes): the process answers. It never checks dependencies, so a database
+   * outage does not make Kubernetes restart every pod.
+   */
+  @Public()
+  @Get('live')
+  @ApiExcludeEndpoint()
+  live(): { status: 'ok' } {
+    return { status: 'ok' };
+  }
+
+  /**
+   * Readiness probe (Kubernetes): the same checks as `/health`. A 503 takes the pod out of the
+   * Service until its dependencies are back.
+   */
+  @Public()
+  @Get('ready')
+  @ApiExcludeEndpoint()
+  ready(): Promise<Health> {
+    return this.check();
   }
 }

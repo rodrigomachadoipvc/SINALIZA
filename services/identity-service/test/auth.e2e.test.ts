@@ -228,6 +228,14 @@ describe('auth (e2e)', () => {
     expect(res.body).toEqual({ status: 'ok', checks: { database: 'up', rabbitmq: 'up' } });
   });
 
+  it('answers the Kubernetes probes and keeps them out of the API docs', async () => {
+    await h.http().get('/health/live').expect(200, { status: 'ok' });
+    const ready = await h.http().get('/health/ready').expect(200);
+    expect(ready.body.status).toBe('ok');
+    const docs = await h.http().get('/docs/openapi.json').expect(200);
+    expect(Object.keys(docs.body.paths)).not.toContain('/health/live');
+  });
+
   it('keeps ADMIN login working (seed)', async () => {
     const session = await h.login(ADMIN.email, ADMIN.password);
     expect(session.accessToken).toBeTruthy();

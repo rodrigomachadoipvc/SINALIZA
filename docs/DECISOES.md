@@ -601,3 +601,18 @@ dos corpos continua a ser feita só pelos serviços. Erros de ligação dão 503
 - Alternativa rejeitada: recusar qualquer texto que contenha `U+FFFD` depois de lido. Também
   apanhava este caso, mas olhava para o resultado e não para a causa, e recusaria esse carácter
   enviado de propósito em UTF-8 válido.
+
+## D44 — Sondas de liveness e readiness separadas para o Kubernetes
+
+**Data:** 2026-11-26 · **Fase:** SCC (modernização cloud-native), fase 1
+
+- Os quatro serviços e o gateway passam a ter `GET /health/live` e `GET /health/ready`, para as
+  sondas do Kubernetes. O `GET /health` mantém-se para o Docker Compose e para o gateway.
+- **Liveness** só confirma que o processo responde. Não verifica dependências: se a base de dados
+  falhar, o Kubernetes não deve reiniciar todos os pods, porque reiniciar não resolve.
+- **Readiness** faz as mesmas verificações do `/health` (503 sem base de dados, ou sem RabbitMQ no
+  notification-service): o pod sai do Service até as dependências voltarem.
+- No gateway as duas respondem sempre 200: um serviço em baixo só afeta as suas rotas.
+- As duas rotas ficam fora do OpenAPI (`@ApiExcludeEndpoint`), para a tabela de rotas do gateway
+  e o teste que a compara com `docs/api/` não mudarem. Não são acessíveis de fora: o gateway não
+  as encaminha.

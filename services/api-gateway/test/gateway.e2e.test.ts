@@ -240,5 +240,10 @@ describe('api-gateway (e2e)', () => {
         services: { identity: 'up', municipal: 'up', occurrence: 'up', notification: 'up' },
       });
     });
+
+    it('answers the Kubernetes probes without depending on the services', async () => {
+      await h.http().get('/health/live').expect(200, { status: 'ok' });
+      await h.http().get('/health/ready').expect(200, { status: 'ok' });
+    });
   });
 });

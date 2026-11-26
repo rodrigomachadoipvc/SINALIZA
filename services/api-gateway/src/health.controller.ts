@@ -34,4 +34,20 @@ export class HealthController {
     // The gateway itself is up; a service that is down only affects its own routes.
     return { status: 'ok', services: Object.fromEntries(results) as Record<ServiceName, Check> };
   }
+
+  /**
+   * Liveness and readiness probes (Kubernetes). The gateway is ready as soon as it answers: a
+   * service that is down only affects its own routes, so it must not take the gateway out.
+   */
+  @Public()
+  @Get('live')
+  live(): { status: 'ok' } {
+    return { status: 'ok' };
+  }
+
+  @Public()
+  @Get('ready')
+  ready(): { status: 'ok' } {
+    return { status: 'ok' };
+  }
 }
