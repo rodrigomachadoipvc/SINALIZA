@@ -8,7 +8,7 @@ publicUrl: http://localhost:8080
 image:
   registry: ghcr.io/rodrigomachadoipvc
   # Tag fixa publicada pela pipeline (sha-<commit> ou versão). Nunca `latest`.
-  tag: sha-2ce56c5
+  tag: sha-7b997f4
   pullPolicy: IfNotPresent
 
 # Tráfego entre pods: bloqueado por omissão, só o necessário é permitido.
