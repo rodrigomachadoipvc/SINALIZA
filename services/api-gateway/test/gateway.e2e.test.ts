@@ -186,6 +186,9 @@ describe('api-gateway (e2e)', () => {
           statusCode: 503,
           message: 'O serviço está temporariamente indisponível. Tente novamente mais tarde.',
         });
+        // Without AI_ORCHESTRATOR_URL (Docker Compose) the AI routes exist but answer 503.
+        const ai = await down.http().post('/api/ai/requests').set(down.auth('admin')).expect(503);
+        expect(ai.body.message).toBe('Este módulo não está ativo neste ambiente.');
         const health = await down.http().get('/health').expect(200);
         expect(health.body.services).toEqual({
           identity: 'down',
@@ -216,11 +219,11 @@ describe('api-gateway (e2e)', () => {
   });
 
   describe('docs', () => {
-    it('serves Swagger UI with a selector for the four specs', async () => {
+    it('serves Swagger UI with a selector for the service specs', async () => {
       const page = await h.http().get('/docs').expect(200);
       expect(page.text).toContain('/docs/assets/swagger-ui-bundle.js');
       const init = await h.http().get('/docs/init.js').expect(200);
-      for (const name of ['identity', 'municipal', 'occurrence', 'notification']) {
+      for (const name of ['identity', 'municipal', 'occurrence', 'notification', 'ai']) {
         expect(init.text).toContain(`/docs/specs/${name}.json`);
       }
       await h.http().get('/docs/assets/swagger-ui-bundle.js').expect(200);
@@ -237,7 +240,13 @@ describe('api-gateway (e2e)', () => {
       const res = await h.http().get('/health').expect(200);
       expect(res.body).toEqual({
         status: 'ok',
-        services: { identity: 'up', municipal: 'up', occurrence: 'up', notification: 'up' },
+        services: {
+          identity: 'up',
+          municipal: 'up',
+          occurrence: 'up',
+          notification: 'up',
+          ai: 'up',
+        },
       });
     });
 

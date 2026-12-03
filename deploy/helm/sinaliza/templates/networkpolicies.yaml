@@ -3,10 +3,17 @@
 Tráfego de entrada nos pods do namespace: tudo bloqueado por omissão (default-deny) e, para cada
 componente, só as origens de que precisa. As saídas não são restringidas (os serviços chamam
 serviços externos: Nominatim, SMTP, API do modelo de linguagem).
+O ai-orchestrator (quando ativo) só recebe pedidos do gateway e usa o PostgreSQL; fala com a API
+do Kubernetes por uma saída, que não é restringida.
 O kubectl port-forward não passa por estas regras (usado para o Mailpit, testes e depuração).
 */}}
 {{- $s := .Values.services }}
 {{- $gw := $s.apiGateway.name }}
+{{- $ai := .Values.aiOrchestrator }}
+{{- $dbClients := list $s.identity.name $s.municipal.name $s.occurrence.name }}
+{{- if $ai.enabled }}
+{{- $dbClients = append $dbClients $ai.name }}
+{{- end }}
 {{- $rules := list
   (dict "to" $gw "ingress" true "from" (list "sinaliza-test-health"))
   (dict "to" .Values.backoffice.name "ingress" true "from" (list))
@@ -14,11 +21,14 @@ O kubectl port-forward não passa por estas regras (usado para o Mailpit, testes
   (dict "to" $s.municipal.name "from" (list $gw $s.occurrence.name))
   (dict "to" $s.occurrence.name "from" (list $gw))
   (dict "to" $s.notification.name "from" (list $gw))
-  (dict "to" "postgres" "from" (list $s.identity.name $s.municipal.name $s.occurrence.name))
+  (dict "to" "postgres" "from" $dbClients)
   (dict "to" "rabbitmq" "from" (list $s.identity.name $s.occurrence.name $s.notification.name))
   (dict "to" "storage" "ingress" true "from" (list $s.occurrence.name "storage-create-bucket"))
   (dict "to" "mailpit" "from" (list $s.notification.name))
 }}
+{{- if $ai.enabled }}
+{{- $rules = append $rules (dict "to" $ai.name "from" (list $gw)) }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -3,4 +3,4 @@ name: sinaliza
 description: Sinaliza (ocorrências no espaço público de Barcelos) em Kubernetes
 type: application
 version: 0.1.0
-appVersion: "cloud"
+appVersion: 'cloud'

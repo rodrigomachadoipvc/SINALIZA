@@ -36,6 +36,11 @@ create_db identity_db "$IDENTITY_DB_USER" "$IDENTITY_DB_PASSWORD" no
 create_db occurrence_db "$OCCURRENCE_DB_USER" "$OCCURRENCE_DB_PASSWORD" yes
 create_db municipal_db "$MUNICIPAL_DB_USER" "$MUNICIPAL_DB_PASSWORD" yes
 
+# ai-orchestrator (audit of the AI requests): only in Kubernetes, where the chart sets these.
+if [ -n "${ORCHESTRATOR_DB_USER:-}" ]; then
+  create_db orchestrator_db "$ORCHESTRATOR_DB_USER" "$ORCHESTRATOR_DB_PASSWORD" no
+fi
+
 # The image's own template databases are not needed by the services.
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<'SQL'
 REVOKE ALL ON DATABASE postgres FROM PUBLIC;

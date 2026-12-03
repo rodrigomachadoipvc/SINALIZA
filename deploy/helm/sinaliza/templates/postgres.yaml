@@ -65,7 +65,9 @@ spec:
                 (list "OCCURRENCE_DB_USER" "occurrence-db-user")
                 (list "OCCURRENCE_DB_PASSWORD" "occurrence-db-password")
                 (list "MUNICIPAL_DB_USER" "municipal-db-user")
-                (list "MUNICIPAL_DB_PASSWORD" "municipal-db-password")) | nindent 12 }}
+                (list "MUNICIPAL_DB_PASSWORD" "municipal-db-password")
+                (list "ORCHESTRATOR_DB_USER" "orchestrator-db-user")
+                (list "ORCHESTRATOR_DB_PASSWORD" "orchestrator-db-password")) | nindent 12 }}
           readinessProbe:
             exec:
               command: ["sh", "-c", 'pg_isready -U "$POSTGRES_USER" -d postgres']

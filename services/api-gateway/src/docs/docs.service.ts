@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
 
-import { GATEWAY_CONFIG, type GatewayConfig, type ServiceName } from '../config.js';
+import { GATEWAY_CONFIG, type GatewayConfig, SERVICE_NAMES, type ServiceName } from '../config.js';
 import { matchRoute } from '../routing/routes.js';
 
 const CACHE_MS = 60_000;
@@ -35,11 +35,18 @@ export class DocsService {
 
   constructor(@Inject(GATEWAY_CONFIG) private readonly config: GatewayConfig) {}
 
+  /** Services with a configured address (the ai-orchestrator only exists in Kubernetes). */
+  available(): ServiceName[] {
+    return SERVICE_NAMES.filter((name) => this.config.services[name]);
+  }
+
   async spec(service: ServiceName): Promise<OpenAPIObject | null> {
+    const url = this.config.services[service];
+    if (!url) return null;
     const cached = this.cache.get(service);
     if (cached && Date.now() - cached.at < CACHE_MS) return cached.spec;
     try {
-      const res = await fetch(new URL('/docs/openapi.json', this.config.services[service]), {
+      const res = await fetch(new URL('/docs/openapi.json', url), {
         signal: AbortSignal.timeout(5000),
       });
       if (!res.ok) return cached?.spec ?? null;

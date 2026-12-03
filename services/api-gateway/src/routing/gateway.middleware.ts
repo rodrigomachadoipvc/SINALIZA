@@ -35,6 +35,7 @@ export const STRIPPED_HEADERS = [
 
 const UNAVAILABLE = 'O serviço está temporariamente indisponível. Tente novamente mais tarde.';
 const TIMEOUT = 'O serviço demorou demasiado a responder. Tente novamente.';
+const NOT_ENABLED = 'Este módulo não está ativo neste ambiente.';
 
 /** Writes an error in the common `{ statusCode, error, message, requestId }` format. */
 export function sendError(
@@ -55,11 +56,16 @@ function isTimeout(error: Error & { code?: string }): boolean {
   );
 }
 
-function createProxies(config: GatewayConfig, logger: Logger): Record<ServiceName, RequestHandler> {
-  const proxies = {} as Record<ServiceName, RequestHandler>;
+function createProxies(
+  config: GatewayConfig,
+  logger: Logger,
+): Partial<Record<ServiceName, RequestHandler>> {
+  const proxies: Partial<Record<ServiceName, RequestHandler>> = {};
   for (const name of SERVICE_NAMES) {
+    const target = config.services[name];
+    if (!target) continue;
     proxies[name] = createProxyMiddleware<Request, Response>({
-      target: config.services[name],
+      target,
       changeOrigin: true,
       // X-Forwarded-* are set by the gateway itself (see below), never appended to the client's.
       xfwd: false,
@@ -133,6 +139,11 @@ export function createGatewayMiddleware(
     for (const header of STRIPPED_HEADERS) delete req.headers[header];
 
     const { rule } = match;
+    const proxy = proxies[rule.service];
+    if (!proxy) {
+      sendError(req, res, HttpStatus.SERVICE_UNAVAILABLE, NOT_ENABLED);
+      return;
+    }
     if (rule.access !== 'public') {
       const [scheme, token] = (req.header('authorization') ?? '').split(' ');
       if (scheme?.toLowerCase() !== 'bearer' || !token) {
@@ -168,7 +179,7 @@ export function createGatewayMiddleware(
 
     // After a proxy error http-proxy-middleware also calls next(err); our error handler has
     // already answered, so only unexpected errors reach Express.
-    await proxies[rule.service](req, res, (err?: unknown) => {
+    await proxy(req, res, (err?: unknown) => {
       if (!res.headersSent) next(err);
     });
   }

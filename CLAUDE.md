@@ -40,7 +40,7 @@ A especificação completa está em `docs/ESPECIFICACAO.md`. O estado do trabalh
 
 ```
 apps/        mobile (Expo), backoffice (React + Vite)
-services/    api-gateway, identity-service, occurrence-service, municipal-service, notification-service
+services/    api-gateway, identity-service, occurrence-service, municipal-service, notification-service, ai-orchestrator
 packages/    shared (tipos, enums, máquina de estados, contratos de eventos), config (eslint, tsconfig, prettier),
              service-kit (NestJS partilhado: erros, auth JWT/RBAC, eventos, Swagger, config)
 analytics/   generator, export, notebooks, databricks.yml
@@ -102,6 +102,8 @@ pnpm --filter identity-service openapi:export  # escreve docs/api/identity-servi
 # e occurrence-service (porta local 3003; precisa do municipal-service e do storage a correr)
 # e notification-service (porta local 3004; envia para o Mailpit em localhost:1025)
 # e api-gateway (porta 8080; usa os serviços em localhost:3001–3004).
+# ai-orchestrator (SCC): só corre no Kubernetes (deploy/helm/sinaliza/README.md); fora dele, porta 3005
+# com o kubeconfig local. pnpm --filter ai-orchestrator openapi:export escreve docs/api/ai-orchestrator.json
 ```
 
 Portas locais dos serviços fora do Docker: identity 3001, municipal 3002, occurrence 3003, notification 3004, gateway 8080 (dentro do Docker todos

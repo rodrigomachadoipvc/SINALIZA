@@ -11,10 +11,10 @@ import { matchRoute, ROUTES } from '../routing/routes.js';
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
+/** docs/api/<name>-service.json; the ai-orchestrator keeps its own name. */
 function specOf(service: string): OpenAPIObject {
-  return JSON.parse(
-    readFileSync(join(repoRoot(), 'docs', 'api', `${service}-service.json`), 'utf8'),
-  ) as OpenAPIObject;
+  const file = service === 'ai' ? 'ai-orchestrator.json' : `${service}-service.json`;
+  return JSON.parse(readFileSync(join(repoRoot(), 'docs', 'api', file), 'utf8')) as OpenAPIObject;
 }
 
 /** `METHOD /path` for every operation of a service except its health check. */

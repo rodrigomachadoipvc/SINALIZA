@@ -20,7 +20,7 @@ networkPolicies:
 ingress:
   enabled: true
   className: nginx
-  host: "" # vazio: aceita qualquer nome (localhost)
+  host: '' # vazio: aceita qualquer nome (localhost)
   maxBodySize: 10m # fotografias enviadas pela API
 
 # Credenciais (vão para um Secret). Mude-as fora do ambiente local: --set ou um ficheiro próprio.
@@ -33,19 +33,21 @@ credentials:
   occurrenceDbPassword: change-me-occurrence
   municipalDbUser: municipal_svc
   municipalDbPassword: change-me-municipal
+  orchestratorDbUser: orchestrator_svc
+  orchestratorDbPassword: change-me-orchestrator
   rabbitmqUser: sinaliza
   rabbitmqPassword: change-me-rabbit
   s3AccessKey: sinaliza-storage
   s3SecretKey: change-me-storage-secret
   internalApiToken: change-me-internal-token
-  smtpUser: ""
-  smtpPassword: ""
+  smtpUser: ''
+  smtpPassword: ''
 
 # Chaves RSA do JWT, lidas dos ficheiros no helm install:
 #   --set-file jwt.privateKey=infra/keys/jwt-private.pem --set-file jwt.publicKey=infra/keys/jwt-public.pem
 jwt:
-  privateKey: ""
-  publicKey: ""
+  privateKey: ''
+  publicKey: ''
 
 # Segurança comum dos contentores dos serviços Node (imagens com o utilizador node, uid 1000).
 podSecurity:
@@ -65,8 +67,8 @@ services:
       limits: { cpu: 500m, memory: 256Mi }
     hpa: { enabled: true, minReplicas: 1, maxReplicas: 3, cpuUtilization: 70 }
     env:
-      RATE_LIMIT_PER_MINUTE: "300"
-      PROXY_TIMEOUT_MS: "30000"
+      RATE_LIMIT_PER_MINUTE: '300'
+      PROXY_TIMEOUT_MS: '30000'
       TRUST_PROXY: uniquelocal # o Ingress fica na rede privada do cluster
 
   identity:
@@ -80,9 +82,9 @@ services:
     hpa: { enabled: true, minReplicas: 1, maxReplicas: 3, cpuUtilization: 70 }
     env:
       JWT_ACCESS_TTL: 15m
-      JWT_REFRESH_TTL_DAYS: "7"
-      PASSWORD_RESET_TTL_MINUTES: "30"
-      AUTH_RATE_LIMIT_PER_MINUTE: "10"
+      JWT_REFRESH_TTL_DAYS: '7'
+      PASSWORD_RESET_TTL_MINUTES: '30'
+      AUTH_RATE_LIMIT_PER_MINUTE: '10'
 
   municipal:
     name: municipal-service
@@ -106,11 +108,11 @@ services:
     hpa: { enabled: true, minReplicas: 1, maxReplicas: 3, cpuUtilization: 70 }
     env:
       S3_REGION: us-east-1
-      PHOTO_URL_TTL_SECONDS: "900"
+      PHOTO_URL_TTL_SECONDS: '900'
       NOMINATIM_URL: https://nominatim.openstreetmap.org
       NOMINATIM_USER_AGENT: Sinaliza/1.0 (+https://github.com/rodrigomachadoipvc/SINALIZA)
       ANALYTICS_SOURCE: postgres
-      ANALYTICS_CACHE_SECONDS: "600"
+      ANALYTICS_CACHE_SECONDS: '600'
 
   notification:
     name: notification-service
@@ -123,10 +125,41 @@ services:
     hpa: { enabled: false, minReplicas: 1, maxReplicas: 3, cpuUtilization: 70 }
     env:
       SMTP_HOST: mailpit # servidor de email de testes, dentro do cluster
-      SMTP_PORT: "1025"
-      SMTP_SECURE: "false"
+      SMTP_PORT: '1025'
+      SMTP_SECURE: 'false'
       MAIL_FROM: Sinaliza <nao-responder@sinaliza.pt>
-      NOTIFICATION_RETRY_DELAYS_MS: "5000,30000"
+      NOTIFICATION_RETRY_DELAYS_MS: '5000,30000'
+
+# ------------------------------------------------------------------ módulo de IA (SCC)
+# Gestão do cluster em linguagem natural, só para administradores (rotas /api/ai/*).
+# A chave da API do modelo NÃO fica aqui: vai para um Secret criado à parte (ver README).
+aiOrchestrator:
+  enabled: true
+  name: ai-orchestrator
+  image: sinaliza-ai-orchestrator
+  port: 3000
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 300m, memory: 256Mi }
+  hpa: { enabled: false, minReplicas: 1, maxReplicas: 1, cpuUtilization: 70 }
+  env:
+    LLM_TIMEOUT_MS: '20000'
+    AI_PLAN_TTL_MINUTES: '10' # tempo para confirmar um plano
+  # Qualquer fornecedor com a API da OpenAI: muda-se o endereço, o modelo e o Secret (RNF15).
+  llm:
+    baseUrl: https://api.groq.com/openai/v1
+    model: openai/gpt-oss-20b
+    secretName: groq-api-key
+    secretKey: api-key
+  # Políticas (Tabela 3 da especificação), carregadas para um ConfigMap.
+  guardrails:
+    minReplicas: 1
+    maxReplicas: 5
+    maxCpu: '1' # por contentor
+    maxMemory: 1Gi # por contentor
+    hpaMinCpu: 50 # objetivo de CPU do HPA, em %
+    hpaMaxCpu: 90
 
 backoffice:
   name: backoffice
@@ -143,14 +176,14 @@ postgres:
   storage: 2Gi
   resources:
     requests: { cpu: 100m, memory: 256Mi }
-    limits: { cpu: "1", memory: 1Gi }
+    limits: { cpu: '1', memory: 1Gi }
 
 rabbitmq:
   image: rabbitmq:4.3-management-alpine
   storage: 1Gi
   resources:
     requests: { cpu: 100m, memory: 256Mi }
-    limits: { cpu: "1", memory: 768Mi }
+    limits: { cpu: '1', memory: 768Mi }
 
 storage:
   image: rustfs/rustfs:1.0.3

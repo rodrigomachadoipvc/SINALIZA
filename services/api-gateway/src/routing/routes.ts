@@ -71,6 +71,13 @@ export const ROUTES: readonly RouteRule[] = [
   { method: 'GET', path: '/map/occurrences', service: 'occurrence', access: 'authenticated' },
   { method: 'GET', path: '/map/occurrences/:id', service: 'occurrence', access: 'authenticated' },
   { method: 'GET', path: '/stats/dashboard', service: 'occurrence', access: STAFF },
+
+  // ai-orchestrator (Kubernetes only; SCC)
+  { method: 'POST', path: '/ai/requests', service: 'ai', access: ADMIN_ONLY },
+  { method: 'GET', path: '/ai/requests', service: 'ai', access: ADMIN_ONLY },
+  { method: 'GET', path: '/ai/requests/:id', service: 'ai', access: ADMIN_ONLY },
+  { method: 'POST', path: '/ai/requests/:id/confirm', service: 'ai', access: ADMIN_ONLY },
+  { method: 'POST', path: '/ai/requests/:id/cancel', service: 'ai', access: ADMIN_ONLY },
 ];
 
 interface CompiledRule extends RouteRule {

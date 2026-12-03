@@ -12,6 +12,7 @@ const LABELS: Record<ServiceName, string> = {
   municipal: 'municipal-service · categorias e município',
   occurrence: 'occurrence-service · ocorrências, mapa e estatísticas',
   notification: 'notification-service · emails (só eventos)',
+  ai: 'ai-orchestrator · gestão do cluster em linguagem natural (ADMIN)',
 };
 
 const PAGE = `<!doctype html>
@@ -31,14 +32,9 @@ const PAGE = `<!doctype html>
 </html>
 `;
 
-const SPEC_URLS = SERVICE_NAMES.map((name) => ({
-  name: LABELS[name],
-  url: `/docs/specs/${name}.json`,
-}));
-
 // A separate file instead of an inline script, so the Content-Security-Policy stays strict.
-const INIT = `window.ui = SwaggerUIBundle({
-  urls: ${JSON.stringify(SPEC_URLS)},
+const init = (services: ServiceName[]): string => `window.ui = SwaggerUIBundle({
+  urls: ${JSON.stringify(services.map((name) => ({ name: LABELS[name], url: `/docs/specs/${name}.json` })))},
   'urls.primaryName': ${JSON.stringify(LABELS.occurrence)},
   dom_id: '#swagger-ui',
   deepLinking: true,
@@ -51,7 +47,7 @@ const INIT = `window.ui = SwaggerUIBundle({
 const isServiceName = (value: string): value is ServiceName =>
   (SERVICE_NAMES as readonly string[]).includes(value);
 
-/** Swagger UI with a selector for the four service specs, all callable through the gateway. */
+/** Swagger UI with a selector for the service specs, all callable through the gateway. */
 @ApiExcludeController()
 @Public()
 @Controller('docs')
@@ -67,7 +63,7 @@ export class DocsController {
   @Get('init.js')
   @Header('content-type', 'application/javascript; charset=utf-8')
   init(): string {
-    return INIT;
+    return init(this.docs.available());
   }
 
   @Get('specs/:file')

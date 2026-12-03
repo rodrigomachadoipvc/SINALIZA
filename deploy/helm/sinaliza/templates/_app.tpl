@@ -7,6 +7,9 @@ Parâmetros (dict):
   command  comando do contentor (opcional; por omissão o CMD da imagem)
   keys     "both" (chave privada e pública do JWT), "public" ou "" (nenhuma)
   secretEnv  YAML com variáveis lidas do Secret (include "sinaliza.fromSecret")
+  serviceAccount  ServiceAccount própria (opcional; sem ela o pod não recebe token da API)
+  configMap  ConfigMap extra lido como variáveis de ambiente (opcional)
+  checksum   soma de controlo extra: o pod é recriado quando muda (opcional)
 */}}
 {{- define "sinaliza.app" -}}
 {{- $root := .root -}}
@@ -32,8 +35,16 @@ spec:
         {{- include "sinaliza.labels" $labels | nindent 8 }}
       annotations:
         {{- include "sinaliza.checksums" $root | nindent 8 }}
+        {{- with .checksum }}
+        checksum/extra: {{ . }}
+        {{- end }}
     spec:
+      {{- if .serviceAccount }}
+      serviceAccountName: {{ .serviceAccount }}
+      automountServiceAccountToken: true
+      {{- else }}
       automountServiceAccountToken: false
+      {{- end }}
       terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
@@ -52,6 +63,10 @@ spec:
           envFrom:
             - configMapRef:
                 name: sinaliza-config
+            {{- with .configMap }}
+            - configMapRef:
+                name: {{ . }}
+            {{- end }}
           env:
             {{- .secretEnv | nindent 12 }}
           resources:
@@ -75,6 +90,10 @@ spec:
           envFrom:
             - configMapRef:
                 name: sinaliza-config
+            {{- with .configMap }}
+            - configMapRef:
+                name: {{ . }}
+            {{- end }}
           env:
             - name: PORT
               value: {{ $s.port | quote }}

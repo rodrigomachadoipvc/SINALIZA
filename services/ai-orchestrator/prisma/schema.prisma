@@ -1,0 +1,63 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Where a request stands. Values in Portuguese, like the other state enums of Sinaliza.
+enum AiRequestStatus {
+  /// A question about the cluster, answered without changes (RF07).
+  RESPONDIDO
+  /// The text was ambiguous or the model's answer did not match the schema.
+  A_CLARIFICAR
+  /// Refused by the guardrails (RF03).
+  RECUSADO
+  /// Plan passed the dry-run and waits for the administrator (RF05).
+  A_AGUARDAR_CONFIRMACAO
+  /// Confirmed; the operations are being sent to the Kubernetes API.
+  A_APLICAR
+  APLICADO
+  CANCELADO
+  /// Not confirmed in time.
+  EXPIRADO
+  /// The model, the dry-run or the apply failed; nothing (or only part, see `error`) was changed.
+  FALHADO
+}
+
+enum PolicyDecision {
+  PERMITIDO
+  RECUSADO
+}
+
+/// One natural-language request and everything that happened to it: the audit trail (RF08).
+model AiRequest {
+  id        String          @id @default(uuid()) @db.Uuid
+  userId    String          @map("user_id") @db.Uuid
+  userEmail String          @map("user_email") @db.VarChar(254)
+  /// The administrator's original text.
+  text      String          @db.VarChar(500)
+  status    AiRequestStatus
+  /// The intent returned by the model, after schema validation.
+  intent    Json?
+  decision  PolicyDecision?
+  /// Guardrail rule that refused the request (Tabela 3 of the spec).
+  rule      String?         @db.VarChar(40)
+  /// Summary, changes and Kubernetes operations shown to the administrator.
+  plan      Json?
+  /// Natural-language answer shown to the administrator (RF06).
+  reply     String
+  error     String?
+  expiresAt DateTime?       @map("expires_at") @db.Timestamptz(3)
+  /// When the request reached a final state.
+  finishedAt DateTime?      @map("finished_at") @db.Timestamptz(3)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("ai_requests")
+}

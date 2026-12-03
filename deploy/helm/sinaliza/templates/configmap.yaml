@@ -20,6 +20,11 @@ data:
   MUNICIPAL_SERVICE_URL: http://{{ .Values.services.municipal.name }}:{{ .Values.services.municipal.port }}
   OCCURRENCE_SERVICE_URL: http://{{ .Values.services.occurrence.name }}:{{ .Values.services.occurrence.port }}
   NOTIFICATION_SERVICE_URL: http://{{ .Values.services.notification.name }}:{{ .Values.services.notification.port }}
+  {{- with .Values.aiOrchestrator }}
+  {{- if .enabled }}
+  AI_ORCHESTRATOR_URL: http://{{ .name }}:{{ .port }}
+  {{- end }}
+  {{- end }}
   # Endereços públicos (o que o navegador vê, através do Ingress)
   S3_PUBLIC_ENDPOINT: {{ .Values.publicUrl | quote }}
   PASSWORD_RESET_URL: {{ printf "%s/redefinir-palavra-passe" .Values.publicUrl | quote }}

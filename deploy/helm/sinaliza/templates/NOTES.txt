@@ -10,5 +10,11 @@ Abrir no navegador (deixar este comando a correr noutro terminal):
   API         {{ .Values.publicUrl }}/api
   Swagger     {{ .Values.publicUrl }}/docs
 
+{{- if .Values.aiOrchestrator.enabled }}
+
+Módulo de IA: precisa do Secret {{ .Values.aiOrchestrator.llm.secretName }} (chave da API do modelo):
+  kubectl create secret generic {{ .Values.aiOrchestrator.llm.secretName }} -n {{ .Release.Namespace }} --from-literal={{ .Values.aiOrchestrator.llm.secretKey }}=<chave>
+{{- end }}
+
 Verificar a instalação:
   helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

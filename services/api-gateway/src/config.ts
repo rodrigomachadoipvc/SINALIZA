@@ -2,14 +2,18 @@ import { intEnv, readPem, requireEnv, resolveFromRoot } from '@sinaliza/service-
 
 export const GATEWAY_CONFIG = Symbol('GATEWAY_CONFIG');
 
-export const SERVICE_NAMES = ['identity', 'municipal', 'occurrence', 'notification'] as const;
+export const SERVICE_NAMES = ['identity', 'municipal', 'occurrence', 'notification', 'ai'] as const;
 export type ServiceName = (typeof SERVICE_NAMES)[number];
 
 export interface GatewayConfig {
   port: number;
   jwtPublicKeyPem: string;
-  /** Base URL of each service (inside Docker: http://<name>-service:3000). */
-  services: Record<ServiceName, string>;
+  /**
+   * Base URL of each service (inside Docker: http://<name>-service:3000). `ai` (the
+   * ai-orchestrator) only exists in Kubernetes: without AI_ORCHESTRATOR_URL its routes answer 503
+   * and /health and /docs leave it out.
+   */
+  services: Partial<Record<ServiceName, string>>;
   /** Browser origins allowed by CORS (backoffice; Expo web build on :8082). Native apps need none. */
   corsOrigins: string[];
   /** Requests per minute per client IP on /api. */
@@ -48,6 +52,7 @@ export function loadConfig(env: Env = process.env): GatewayConfig {
       municipal: env.MUNICIPAL_SERVICE_URL ?? 'http://localhost:3002',
       occurrence: env.OCCURRENCE_SERVICE_URL ?? 'http://localhost:3003',
       notification: env.NOTIFICATION_SERVICE_URL ?? 'http://localhost:3004',
+      ...(env.AI_ORCHESTRATOR_URL ? { ai: env.AI_ORCHESTRATOR_URL } : {}),
     },
     corsOrigins: parseList(env.CORS_ORIGINS, [
       'http://localhost:5173',

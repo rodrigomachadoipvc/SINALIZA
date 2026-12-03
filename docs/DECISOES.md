@@ -682,3 +682,39 @@ dos corpos continua a ser feita só pelos serviços. Erros de ligação dão 503
 - O `kubectl port-forward` não passa pelas políticas, por isso o Mailpit, os testes de sistema e a
   depuração continuam a funcionar. O seed das ocorrências passa a chamar a API através do
   controlador do Ingress, porque o occurrence-service não pode falar diretamente com o gateway.
+
+## D48 — ai-orchestrator: modelo só interpreta, políticas decidem, nada sem confirmação
+
+**Data:** 2026-11-27 · **Fase:** SCC, fase 4
+
+- Novo serviço NestJS `services/ai-orchestrator`, com o `service-kit` como os outros. As rotas
+  `/api/ai/requests` passam pelo gateway e são só para ADMIN, no gateway e no próprio serviço
+  (o mesmo JWT do identity-service).
+- O gateway trata o orquestrador como opcional: sem `AI_ORCHESTRATOR_URL` (Docker Compose), as
+  rotas respondem 503 e o serviço não aparece no `/health` nem no `/docs`. O orquestrador só faz
+  sentido dentro do Kubernetes.
+- O modelo (Groq, `openai/gpt-oss-20b`, API da OpenAI em modo JSON) só traduz a frase numa
+  intenção. A resposta é validada com um esquema Zod; o mesmo esquema, em JSON Schema, vai no
+  prompt. Uma resposta inválida dá um pedido de clarificação. Sem resposta do modelo, ou com o
+  limite de utilização atingido, o pedido é recusado (503) e fica na auditoria.
+- As políticas (Tabela 3) são código determinístico com testes unitários e limites lidos de um
+  ConfigMap (`aiOrchestrator.guardrails`). Para além da tabela, também recusam: alterar o próprio
+  orquestrador, LimitRanges com um máximo abaixo dos limites atuais e ResourceQuotas abaixo do que
+  o namespace já usa (impediriam pods de arrancar).
+- Escalar um serviço com HPA altera o mínimo do HPA (o HPA desfaria uma mudança direta das
+  réplicas). As NetworkPolicies criadas são só de entrada e só acrescentam ligações, com nome
+  próprio (`ai-allow-...`): nunca cortam o Ingress → gateway nem a saída do orquestrador para a
+  API do Kubernetes.
+- Cada alteração é testada com dry-run no servidor e guardada como plano (resumo, antes/depois e
+  as operações exatas). Só o administrador que fez o pedido o confirma, num prazo de 10 minutos;
+  a confirmação aplica exatamente as operações mostradas. Deployments: _strategic merge patch_;
+  HPA, LimitRange, ResourceQuota e NetworkPolicy: _server-side apply_ (cria ou atualiza). Não
+  existe nenhuma operação de apagar.
+- Auditoria (RF08) numa base própria, `orchestrator_db`, com uma tabela `ai_requests`: quem, o
+  texto, a intenção, a decisão e a regra, o plano, a resposta e o estado. Os planos pendentes
+  também ficam lá, por isso o serviço continua sem estado e pode ter várias réplicas.
+- Perguntas sobre o cluster (RF07) são respondidas com os dados da API do Kubernetes, em texto
+  gerado pelo próprio serviço, para não depender do modelo para os números.
+- RBAC: ServiceAccount própria e uma Role no namespace (não ClusterRole), sem `delete` e sem
+  acesso a Secrets, RBAC, PVC ou escrita em StatefulSets e pods. A chave da API fica num Secret
+  criado à parte (`groq-api-key`), fora do `values.yaml` e do histórico do Helm.

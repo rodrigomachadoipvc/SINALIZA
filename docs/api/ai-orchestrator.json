@@ -1,0 +1,391 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Estado do serviço",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/ai/requests": {
+      "post": {
+        "description": "Perguntas sobre o cluster são respondidas logo. Alterações passam pelas políticas e por um dry-run e ficam à espera de confirmação.",
+        "operationId": "RequestsController_submit",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRequestDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "O modelo de linguagem ou o cluster não responderam; nada foi alterado."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Enviar um pedido em linguagem natural (ADMIN, RF01–RF03, RF07)",
+        "tags": [
+          "ai"
+        ]
+      },
+      "get": {
+        "operationId": "RequestsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRequestPageDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Auditoria: todos os pedidos, do mais recente para o mais antigo (RF08)",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/ai/requests/{id}": {
+      "get": {
+        "operationId": "RequestsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRequestDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ver um pedido",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/ai/requests/{id}/confirm": {
+      "post": {
+        "operationId": "RequestsController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRequestDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "O pedido já não está à espera de confirmação."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirmar e aplicar o plano no cluster (RF04, RF05)",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/ai/requests/{id}/cancel": {
+      "post": {
+        "operationId": "RequestsController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRequestDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "O pedido já não está à espera de confirmação."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancelar um plano sem o aplicar",
+        "tags": [
+          "ai"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Sinaliza · ai-orchestrator",
+    "description": "Gestão do cluster Kubernetes em linguagem natural, só para administradores. Cada pedido é interpretado por um modelo de linguagem, validado contra um esquema e pelas políticas, testado em dry-run e só aplicado depois de confirmado. Tudo fica na auditoria.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "SubmitRequestDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "example": "Escala o occurrence-service para 4 réplicas",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "AiRequestStatus": {
+        "type": "string",
+        "enum": [
+          "RESPONDIDO",
+          "A_CLARIFICAR",
+          "RECUSADO",
+          "A_AGUARDAR_CONFIRMACAO",
+          "A_APLICAR",
+          "APLICADO",
+          "CANCELADO",
+          "EXPIRADO",
+          "FALHADO"
+        ]
+      },
+      "PolicyDecision": {
+        "type": "string",
+        "enum": [
+          "PERMITIDO",
+          "RECUSADO"
+        ]
+      },
+      "AiRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userEmail": {
+            "type": "string",
+            "example": "admin@sinaliza.pt"
+          },
+          "text": {
+            "type": "string",
+            "example": "Escala o occurrence-service para 4 réplicas"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiRequestStatus"
+              }
+            ]
+          },
+          "reply": {
+            "type": "string",
+            "description": "Resposta em linguagem natural: resultado, plano ou motivo da recusa (RF06).",
+            "example": "O occurrence-service tem autoscaling: o mínimo do HPA passa a 4 réplicas e o máximo a 4. Confirme para aplicar (o plano é válido durante 10 minutos)."
+          },
+          "intent": {
+            "type": "object",
+            "description": "Intenção devolvida pelo modelo, depois de validada contra o esquema.",
+            "additionalProperties": true,
+            "example": {
+              "action": "scale",
+              "target": "occurrence-service",
+              "replicas": 4
+            }
+          },
+          "decision": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PolicyDecision"
+              }
+            ]
+          },
+          "rule": {
+            "type": "string",
+            "description": "Regra das políticas que recusou o pedido.",
+            "example": "Réplicas"
+          },
+          "plan": {
+            "type": "object",
+            "description": "Plano testado em dry-run: resumo, alterações (antes/depois), avisos e as operações enviadas à API do Kubernetes (RF05).",
+            "additionalProperties": true
+          },
+          "error": {
+            "type": "string",
+            "description": "Erro do modelo ou do Kubernetes, quando falhou."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Até quando o plano pode ser confirmado."
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "userEmail",
+          "text",
+          "status",
+          "reply",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "AiRequestPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiRequestDto"
+            }
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 20
+          },
+          "total": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ]
+      }
+    }
+  }
+}
